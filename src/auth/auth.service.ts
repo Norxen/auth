@@ -1,30 +1,54 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UsersService } from '../users/users.service';
-import { JwtService } from '@nestjs/jwt';// Importo el servicio JWT para generar tokens de acceso
+import { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class AuthService {
   constructor(
-    private usersService: UsersService,
-    private jwtService: JwtService // Inyecto el servicio JWT en el constructor
+    private readonly usersService: UsersService,
+    private readonly jwtService: JwtService,
   ) {}
 
-  async validateUser(username: string, pass: string): Promise<any> {
-    const user = await this.usersService.findOne(username);
-    if (user && user.password === pass) {
-      const { password, ...result } = user;
-      return result;
+  async validateUser(
+    username: string,
+    pass: string,
+  ): Promise<{ userId: number; username: string } | null> {
+    const user = await this.usersService.findOneByUsername(username);
+    if (!user) {
+      return null;
     }
-    return null;
+
+    const isValid = await bcrypt.compare(pass, user.passwordHash);
+    if (!isValid) {
+      return null;
+    }
+
+    return { userId: user.id, username: user.username };
   }
 
-  // Método para generar un token de acceso JWT después de validar al usuario
-  async login(user: any) {
-    const payload = { username: user.username, sub: user.userId };
+  async login(user: { userId: number; username: string }) {
+    const payload = { sub: user.userId, username: user.username };
+    return { access_token: this.jwtService.sign(payload) };
+  }
+
+  async getProfile(userId: number) {
+    const user = await this.usersService.findOneById(userId);
+    if (!user) {
+      throw new UnauthorizedException();
+    }
+
     return {
-      access_token: this.jwtService.sign(payload),
-      //Me devuelve el token de acceso con nombre de usuario y ID
+      userId: user.id,
+      username: user.username,
+      profile: user.profile
+        ? {
+            firstName: user.profile.firstName,
+            lastName: user.profile.lastName,
+            bio: user.profile.bio,
+            avatarUrl: user.profile.avatarUrl,
+          }
+        : null,
     };
   }
 }
-

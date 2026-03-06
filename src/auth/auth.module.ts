@@ -5,24 +5,26 @@ import { UsersModule } from '../users/users.module';
 import { PassportModule } from '@nestjs/passport';
 import { JwtStrategy } from './jwt.strategy';
 import { JwtModule } from '@nestjs/jwt';
-import { jwtConstants } from './constants';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { InternalAuthController } from './internal-auth.controller';
+import { InternalServiceKeyGuard } from './internal-service-key.guard';
 
-/*Este módulo autentifica a los usuarios con JWT
-contiene las constantes necesarias para generar tokens de acceso
-que expiran en 60 s por cuestion de seguridad*/
 @Module({
   imports: [
+    ConfigModule,
     UsersModule,
     PassportModule,
-    JwtModule.register({
-      secret: jwtConstants.secret,
-      signOptions: { expiresIn: '60s' },
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (cfg: ConfigService) => ({
+        secret: cfg.getOrThrow<string>('JWT_SECRET'),
+        signOptions: { expiresIn: '60s' },
+      }),
     }),
   ],
-  providers: [AuthService, LocalStrategy, JwtStrategy],
-  
+  controllers: [InternalAuthController],
+  providers: [AuthService, LocalStrategy, JwtStrategy, InternalServiceKeyGuard],
   exports: [AuthService],
 })
 export class AuthModule {}
-
-

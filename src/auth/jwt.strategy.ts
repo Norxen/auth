@@ -1,21 +1,19 @@
-import { ExtractJwt, Strategy } from 'passport-jwt';//crear la estrategia de autenticación JWT
-import { PassportStrategy } from '@nestjs/passport';//crear una estrategia personalizada de autenticación JWT
+import { ExtractJwt, Strategy } from 'passport-jwt';
+import { PassportStrategy } from '@nestjs/passport';
 import { Injectable } from '@nestjs/common';
-import { jwtConstants } from './constants';//constantes necesarias para generar tokens de acceso JWT
+import { ConfigService } from '@nestjs/config';
 
-// Valida el token de acceso JWT en cada solicitud protegida
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor() {
+  constructor(cfg: ConfigService) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: jwtConstants.secret,//Utiliza la constante secreta para validar el token de acceso JWT
+      secretOrKey: cfg.getOrThrow<string>('JWT_SECRET'),
     });
   }
 
-  async validate(payload: any) {
+  async validate(payload: { sub: number; username: string }) {
     return { userId: payload.sub, username: payload.username };
-    //devuelve ID y nombre del token para poder utilizarlas en los controladores
   }
 }

@@ -1,28 +1,53 @@
-import { Injectable } from '@nestjs/common';
-
-// This should be a real class/interface representing a user entity
-export type User = {
-  userId: number;
-  username: string;
-  password: string;
-};
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import * as bcrypt from 'bcrypt';
+import { Repository } from 'typeorm';
+import { UserEntity } from './entities/user.entity';
 
 @Injectable()
-export class UsersService {
-  private readonly users = [
-    {
-      userId: 1,
-      username: 'john',
-      password: 'changeme',
-    },
-    {
-      userId: 2,
-      username: 'maria',
-      password: 'guess',
-    },
-  ];
+export class UsersService implements OnModuleInit {
+  constructor(
+    @InjectRepository(UserEntity)
+    private readonly usersRepo: Repository<UserEntity>,
+  ) {}
 
-  async findOne(username: string): Promise<User | undefined> {
-    return this.users.find(user => user.username === username);
+  async onModuleInit() {
+    const count = await this.usersRepo.count();
+    if (count > 0) {
+      return;
+    }
+
+    const seedUsers = [
+      {
+        username: 'john',
+        password: 'changeme',
+        profile: { firstName: 'John', lastName: 'Doe', bio: null, avatarUrl: null },
+      },
+      {
+        username: 'maria',
+        password: 'guess',
+        profile: { firstName: 'Maria', lastName: 'Smith', bio: null, avatarUrl: null },
+      },
+    ];
+
+    const entities = await Promise.all(
+      seedUsers.map(async item =>
+        this.usersRepo.create({
+          username: item.username,
+          passwordHash: await bcrypt.hash(item.password, 10),
+          profile: item.profile,
+        }),
+      ),
+    );
+
+    await this.usersRepo.save(entities);
+  }
+
+  async findOneByUsername(username: string): Promise<UserEntity | null> {
+    return this.usersRepo.findOne({ where: { username } });
+  }
+
+  async findOneById(id: number): Promise<UserEntity | null> {
+    return this.usersRepo.findOne({ where: { id } });
   }
 }
